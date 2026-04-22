@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Elite Tracker X</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+.bg-app {
+  background: radial-gradient(circle at top, #1e1b4b, #000000 60%);
+}
+
+.card {
+  border-radius: 28px;
+  transition: all 0.25s ease;
+}
+
+.card:active {
+  transform: scale(0.97);
+}
+
+.glass {
+  background: rgba(255,255,255,0.04);
+  backdrop-filter: blur(28px);
+}
+
+.slide {
+  transition: transform 0.35s cubic-bezier(.2,.8,.2,1);
+}
+
+.hidden-page {
+  transform: translateX(100%);
+  position: absolute;
+  width: 100%;
+  top: 0;
+}
+.active-page {
+  transform: translateX(0%);
+}
+.left-page {
+  transform: translateX(-100%);
+}
+</style>
+</head>
+
+<body class="h-[100dvh] w-screen flex items-center justify-center text-white bg-app">
+
+<div class="w-full max-w-md h-full relative overflow-hidden glass border border-white/10">
+
+<!-- HEADER -->
+<div class="p-6 pt-[max(24px,env(safe-area-inset-top))]">
+  <h1 class="text-2xl font-bold tracking-tight">Elite Tracker X</h1>
+  <p class="text-white/40 text-sm">Gamified performance system</p>
+</div>
+
+<!-- XP SYSTEM -->
+<div class="px-5 mb-3">
+  <div class="flex justify-between text-xs text-white/50">
+    <span>Level <span id="level">1</span> — <span id="rank">Bronze</span></span>
+    <span id="xpText">0 / 1000 XP</span>
+  </div>
+
+  <div class="h-2 bg-white/10 rounded-full mt-2 overflow-hidden">
+    <div id="xpBar" class="h-full bg-gradient-to-r from-blue-500 to-purple-500" style="width:0%"></div>
+  </div>
+</div>
+
+<!-- PAGES -->
+<div class="relative flex-1 overflow-hidden">
+
+  <!-- HOME -->
+  <div id="home" class="slide active-page absolute inset-0 px-5 space-y-4 overflow-y-auto pb-28">
+
+    <div class="card p-6 bg-gradient-to-br from-blue-500/20 to-indigo-500/10 border border-blue-500/20">
+      <p class="text-blue-300 text-xs">Points</p>
+      <div class="text-5xl font-bold" id="points">0</div>
+    </div>
+
+    <div class="card p-6 bg-gradient-to-br from-emerald-500/20 to-green-500/10 border border-green-500/20">
+      <p class="text-emerald-300 text-xs">Cases</p>
+      <div class="text-4xl font-bold" id="cases">0</div>
+    </div>
+
+    <div class="card p-6 bg-gradient-to-br from-fuchsia-500/20 to-purple-500/10 border border-purple-500/20">
+      <p class="text-fuchsia-300 text-xs">Premium</p>
+      <div class="text-3xl font-bold" id="premium">$0</div>
+    </div>
+
+    <!-- ACHIEVEMENTS -->
+    <div class="card p-5 bg-white/5 border border-white/10">
+      <p class="text-sm mb-2">Achievements</p>
+      <div id="achievements" class="text-xs text-white/60 space-y-1"></div>
+    </div>
+
+  </div>
+
+  <!-- UPDATE -->
+  <div id="update" class="slide hidden-page absolute inset-0 px-5 space-y-4 overflow-y-auto pb-28">
+
+    <input id="premiumInput" class="w-full p-3 bg-black/40 rounded-xl border border-white/10" placeholder="Add Premium"/>
+    <button onclick="addPremium()" class="w-full bg-blue-600 p-3 rounded-xl">Add Premium</button>
+
+    <input id="casesInput" class="w-full p-3 bg-black/40 rounded-xl border border-white/10" placeholder="Add Cases"/>
+    <button onclick="addCases()" class="w-full bg-green-600 p-3 rounded-xl">Add Cases</button>
+
+  </div>
+
+  <!-- STATS -->
+  <div id="stats" class="slide hidden-page absolute inset-0 px-5 overflow-y-auto pb-28">
+
+    <canvas id="chart"></canvas>
+
+  </div>
+
+</div>
+
+<!-- NAV -->
+<div class="absolute bottom-0 left-0 right-0 p-4">
+  <div class="flex bg-white/10 rounded-2xl p-1">
+
+    <button onclick="go('home')" class="flex-1 p-2">Home</button>
+    <button onclick="go('update')" class="flex-1 p-2">Update</button>
+    <button onclick="go('stats')" class="flex-1 p-2">Stats</button>
+
+  </div>
+</div>
+
+</div>
+
+<script>
+
+let points = 0;
+let cases = 0;
+let premium = 0;
+let xp = 0;
+let level = 1;
+
+function vibrate(){ navigator.vibrate?.(10); }
+
+/* LEVEL SYSTEM */
+function updateLevel(){
+  level = Math.floor(xp / 1000) + 1;
+  let rank = "Bronze";
+  if(level > 10) rank = "Diamond";
+  else if(level > 7) rank = "Platinum";
+  else if(level > 4) rank = "Gold";
+
+  document.getElementById("level").innerText = level;
+  document.getElementById("rank").innerText = rank;
+
+  let progress = (xp % 1000) / 10;
+  document.getElementById("xpBar").style.width = progress + "%";
+  document.getElementById("xpText").innerText = (xp % 1000) + " / 1000 XP";
+}
+
+/* ACHIEVEMENTS */
+function updateAchievements(){
+  let a = [];
+
+  if(points >= 10000) a.push("🏆 10K Points Club");
+  if(cases >= 10) a.push("📦 Case Collector");
+  if(premium >= 1000) a.push("💰 First Investor");
+
+  document.getElementById("achievements").innerHTML =
+    a.map(x => `<div>${x}</div>`).join("");
+}
+
+/* UPDATE UI */
+function render(){
+  document.getElementById("points").innerText = points;
+  document.getElementById("cases").innerText = cases;
+  document.getElementById("premium").innerText = "$"+premium;
+
+  updateLevel();
+  updateAchievements();
+}
+
+/* ACTIONS */
+function addPremium(){
+  let v = +premiumInput.value || 0;
+  premium += v;
+  points += Math.floor(v/1000)*500;
+  xp += v/10;
+
+  vibrate();
+  render();
+}
+
+function addCases(){
+  let v = +casesInput.value || 0;
+  cases += v;
+  xp += v*20;
+
+  vibrate();
+  render();
+}
+
+/* NAV (simple swap) */
+function go(id){
+  document.querySelectorAll(".slide").forEach(p=>{
+    p.classList.remove("active-page");
+    p.classList.add("hidden-page");
+  });
+
+  document.getElementById(id).classList.add("active-page");
+  vibrate();
+
+  if(id==="stats") drawChart();
+}
+
+/* CHART */
+function drawChart(){
+  new Chart(document.getElementById("chart"),{
+    type:"line",
+    data:{
+      labels:["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],
+      datasets:[{
+        data:Array.from({length:7},()=>Math.random()*10000),
+        borderColor:"#60a5fa",
+        fill:true,
+        backgroundColor:"rgba(96,165,250,0.15)"
+      }]
+    },
+    options:{
+      plugins:{ legend:{ display:false }},
+      scales:{
+        x:{ ticks:{ color:"#ffffff50" }},
+        y:{ ticks:{ color:"#ffffff50" }}
+      }
+    }
+  });
+}
+
+render();
+
+</script>
+
+</body>
+</html>
